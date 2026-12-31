@@ -16,17 +16,28 @@ ssh root@<vps-ip>
 docker version
 ```
 
-The repo is private, so a plain `git clone https://...` on the server has no credentials to use it
-with. Rather than provision a GitHub deploy key on a demo box for a one-time copy, push the working
-tree directly from a machine that already has `git`/`gh` access:
+The repo is public, so the server can clone it over HTTPS with no credentials or deploy key:
 
 ```bash
-# from your own machine, inside the repo, on the commit you want deployed
-git archive --format=tar HEAD | ssh root@<vps-ip> 'mkdir -p monitoring-failure-prediction && tar -x -C monitoring-failure-prediction'
-ssh root@<vps-ip> 'cd monitoring-failure-prediction && ls'
+# on the server
+git clone https://github.com/chaiwat123431/monitoring-failure-prediction.git
 ```
 
-Re-run the `git archive | ssh ... tar -x` line to update the server to a newer commit later.
+To update the server to a newer commit later, pull, then re-run the `up -d --build` command under
+"Deploy" below:
+
+```bash
+cd monitoring-failure-prediction
+git pull --ff-only
+```
+
+A server whose files were originally copied over with `git archive` has no `.git` directory, so
+`git pull` doesn't work there. Update it the same way it was created, from your own machine, inside
+the repo, on the commit you want deployed:
+
+```bash
+git archive --format=tar HEAD | ssh root@<vps-ip> 'tar -x -C monitoring-failure-prediction'
+```
 
 ## `.env.prod` — created on the server itself, never transmitted elsewhere
 
