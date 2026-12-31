@@ -17,8 +17,6 @@ pipeline has stalled; it's the expected, deliberate state until the producer is 
 
 ## Run
 
-## Run
-
 ```bash
 cp .env.example .env
 ./scripts/fetch_nab_data.sh   # downloads the 2 NAB CSVs this project ingests, into data/ (gitignored)
