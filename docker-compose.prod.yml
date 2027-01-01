@@ -79,6 +79,11 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    # steril-edge leads to another project on the same server. `default` must stay in the list,
+    # or Caddy can no longer reach backend and frontend.
+    networks:
+      - default
+      - steril-edge
     depends_on:
       backend:
         condition: service_healthy
@@ -88,3 +93,8 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+
+# Created by hand on the server. This project does not start without it.
+networks:
+  steril-edge:
+    external: true
