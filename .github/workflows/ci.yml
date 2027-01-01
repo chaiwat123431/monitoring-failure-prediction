@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      # pyproject.toml leaves out the integration tests by default.
+      - run: uv run --locked pytest
+
+  integration:
+    name: Integration (Docker Compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+        working-directory: backend
+      - name: Download the two metric files
+        run: ./scripts/fetch_nab_data.sh
+      - name: Start the pipeline
+        run: docker compose up -d --build producer consumer
+      - name: Wait until every row is stored
+        run: |
+          expected=$(tail -q -n +2 data/realAWSCloudwatch/*.csv | wc -l)
+          for _ in $(seq 60); do
+            stored=$(docker compose exec -T timescaledb psql -U app -d monitoring -tAc "SELECT count(*) FROM raw_metrics")
+            echo "$stored / $expected rows"
+            [ "$stored" -eq "$expected" ] && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Train the model
+        run: uv run --locked python scripts/train.py
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://app:app@localhost:5432/monitoring
+          KAFKA_BOOTSTRAP_SERVERS: localhost:19092
+      - run: uv run --locked pytest -m integration
+        working-directory: backend
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs --tail 100
+
+  frontend:
+    name: Frontend (lint, types, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build

@@ -1,6 +1,11 @@
-# monitoring-failure-prediction
+# Server Monitoring with Anomaly Detection
 
-See [PLANNING.md](./PLANNING.md) for architecture decisions and rationale.
+[![CI](https://github.com/chaiwat123431/monitoring-failure-prediction/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chaiwat123431/monitoring-failure-prediction/actions/workflows/ci.yml)
+
+This project replays recorded server CPU data through a streaming pipeline, marks unusual values with
+a machine learning model, and shows them on a web dashboard. It is a portfolio demo for developers who
+want to see how such a pipeline fits together, not a tool for monitoring real servers. Despite the
+repository name, it detects anomalies in the data it receives; it does not predict future failures.
 
 ## Live demo
 
@@ -14,6 +19,8 @@ manual, one-shot job by design (`PLANNING.md` AD-35), so no new points arrive af
 finishes. **The "Live" badge stays green regardless** — it reflects the WebSocket connection being
 open, not whether new data is currently flowing — so don't read a static chart as evidence the
 pipeline has stalled; it's the expected, deliberate state until the producer is re-run by hand.
+
+See [PLANNING.md](./PLANNING.md) for architecture decisions and rationale.
 
 ## Run
 
@@ -38,7 +45,9 @@ Once `raw_metrics` is populated (the ingestion steps above):
 ```bash
 cd backend
 uv sync
-DATABASE_URL=postgresql://app:app@localhost:${POSTGRES_PORT:-5432}/monitoring uv run python scripts/train.py
+export DATABASE_URL=postgresql://app:app@localhost:${POSTGRES_PORT:-5432}/monitoring
+export KAFKA_BOOTSTRAP_SERVERS=localhost:${REDPANDA_EXTERNAL_PORT:-19092}
+uv run python scripts/train.py
 ```
 
 Trains one `IsolationForest` on both series, evaluates against `nab_anomaly_windows`, prints
@@ -57,8 +66,23 @@ precision/recall/F1, and saves `models/isolation_forest.joblib` (gitignored, reg
 cd backend
 uv sync --group dev
 uv run pytest                 # unit tests, no real dependencies
-uv run pytest -m integration  # requires `docker compose up` running, incl. migrate/producer/consumer
+uv run pytest -m integration  # needs the running stack, all rows ingested, and a trained model
 ```
+
+The integration tests use the default ports from `.env.example`. If you changed them, set
+`DATABASE_URL` and `KAFKA_BOOTSTRAP_SERVERS` in your shell.
+
+```bash
+cd frontend
+npm run lint
+npm run typecheck
+npm run build
+```
+
+CI runs all of this on every pull request and every push to `main`. For the integration tests it
+starts the database, Kafka broker, producer and consumer from `docker-compose.yml`, waits for the data
+and trains the model. It does not test the dashboard in a browser, the production Docker images or
+the VPS deployment.
 
 ## Deploy
 

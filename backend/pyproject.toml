@@ -22,6 +22,8 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
+# A plain `pytest` runs only the unit tests; `pytest -m integration` overrides this.
+addopts = '-m "not integration"'
 markers = [
     "integration: requires real TimescaleDB/Redpanda (run against docker compose)",
 ]
