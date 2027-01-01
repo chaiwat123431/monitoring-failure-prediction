@@ -13,3 +13,7 @@
 		reverse_proxy frontend:3000
 	}
 }
+
+steril.89.167.113.165.sslip.io {
+	reverse_proxy steril-web:8080
+}
