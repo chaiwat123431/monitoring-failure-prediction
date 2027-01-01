@@ -1450,8 +1450,8 @@ matched `model.predict()` independently — 0 mismatches. 55/55 backend tests pa
 
 ### Slice 5 — Frontend
 
-No CI is configured for this project (verification has always run against the real `docker compose`
-stack, not a pipeline) — `/code-review high` was run manually against PR #5 before merging, matching
+No CI existed during this slice; it was added later (`.github/workflows/ci.yml`). Verification ran
+against the real `docker compose` stack — `/code-review high` was run manually against PR #5 before merging, matching
 the bar every prior slice's PR was held to:
 
 - **A failed initial `GET /history` silently opened the WebSocket anyway.** `connect()` caught the
