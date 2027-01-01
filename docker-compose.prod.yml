@@ -17,8 +17,17 @@ x-prod-build: &prod-build
   target: prod
 
 services:
+  # The long-running services start again after a reboot or a Docker update. `consumer` already
+  # has this in docker-compose.yml. `migrate` and `producer` are one-time jobs and must not.
+  redpanda:
+    restart: unless-stopped
+
+  timescaledb:
+    restart: unless-stopped
+
   backend:
     build: *prod-build
+    restart: unless-stopped
     volumes: !override
       - ./models:/app/models:ro
     environment:
@@ -61,6 +70,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://${PUBLIC_HOSTNAME}
     volumes: !override []
+    restart: unless-stopped
 
   # AD-34: the one public entry point. Unlike the abandoned Fly version, there is no edge proxy in
   # front of this — Caddy terminates its own TLS via its built-in automatic HTTPS (Let's Encrypt),
@@ -70,6 +80,7 @@ services:
   # addressing in the first place (AD-31).
   caddy:
     image: caddy:2-alpine
+    restart: unless-stopped
     volumes:
       - ./deploy/vps/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
